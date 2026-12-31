@@ -514,8 +514,10 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
     <div id="adminLogin">
       <h3 data-i18n="admin_title"></h3>
       <div class="admin-sec" style="border-top:none;padding-top:8px">
-        <label data-i18n="admin_pass"></label>
+        <label for="adminEmail">الإيميل</label>
         <input type="email" id="adminEmail" placeholder="email@example.com" autocomplete="username" style="direction:ltr;text-align:left" />
+        <label data-i18n="admin_pass"></label>
+        
         <input type="password" id="adminPass" data-testid="admin-password-input" />
         <button class="btn btn-dark admin-save" id="adminLoginBtn" data-testid="admin-login-btn" data-i18n="admin_enter"></button>
       </div>
@@ -980,7 +982,10 @@ function loadAdminReviews(){
 $('#adminBookings').addEventListener('click', function(ev){
   var b = ev.target.closest('[data-bk]');
   if (!b) return;
-  db.from('bookings').update({ status: b.getAttribute('data-st') }).eq('id', b.getAttribute('data-bk')).then(function(res){
+  var st = b.getAttribute('data-st');
+  if (st === 'delete' && !confirm('حذف الحجز نهائياً؟')) return;
+  var table = db.from('bookings');
+  (st === 'delete' ? table.delete() : table.update({ status: st })).eq('id', b.getAttribute('data-bk')).then(function(res){
     if (res.error) return toast(t('admin_bad_pass'), true);
     loadBookings();
   });
@@ -1029,7 +1034,7 @@ function adminRefresh(){
 }
 function loadBookings(){
   var box = $('#adminBookings');
-  box.innerHTML = '<p class="admin-empty">' + esc(t('admin_load_err')) + '</p>';
+  if (!box.children.length) box.innerHTML = '<p class="admin-empty">جارٍ التحميل…</p>';
   db.from('bookings').select('*').order('created_at', { ascending: false }).limit(50).then(function(res){
     if (res.error) throw res.error;
     var list = res.data;
@@ -1041,7 +1046,8 @@ function loadBookings(){
         '<b>' + ({ new: 'جديد', accepted: 'مقبول ✅', rejected: 'مرفوض ❌' })[b.status] + '</b> ' +
         '<button class="lang-btn" data-bk="' + b.id + '" data-st="accepted">قبول</button> ' +
         '<button class="lang-btn" data-bk="' + b.id + '" data-st="rejected">رفض</button> ' +
-        '<a class="lang-btn" target="_blank" rel="noopener" href="https://wa.me/' + esc(String(b.phone).replace(/\D/g, '').replace(/^00/, '').replace(/^0/, '966')) + '">واتساب</a></div>';
+        '<a class="lang-btn" target="_blank" rel="noopener" href="https://wa.me/' + esc(String(b.phone).replace(/\D/g, '').replace(/^00/, '').replace(/^05/, '9665')) + '">واتساب</a> ' +
+        '<button class="lang-btn" data-bk="' + b.id + '" data-st="delete">حذف</button></div>';
     }).join('');
   }).catch(function(){
     box.innerHTML = '<p class="admin-empty">' + esc(t('admin_load_err')) + '</p>';

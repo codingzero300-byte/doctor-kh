@@ -530,6 +530,10 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
         <input type="tel" class="ltr" id="adminWa" data-testid="admin-whatsapp-input" placeholder="9665XXXXXXXX" style="direction:ltr;text-align:left" />
         <label>أسعار البرامج (اتركها فارغة لإخفائها)</label>
         <input class="adminPrice" maxlength="40" /><input class="adminPrice" maxlength="40" /><input class="adminPrice" maxlength="40" />
+        <label>حساب الانستغرام</label>
+        <input id="adminIg" maxlength="100" style="direction:ltr" placeholder="username" />
+        <label>إيميل التواصل</label>
+        <input id="adminMail" type="email" maxlength="100" style="direction:ltr" />
         <button class="btn btn-gold admin-save" id="adminSaveBtn" data-testid="admin-save-number-btn" data-i18n="admin_save"></button>
       </div>
       <div class="admin-sec">
@@ -610,7 +614,7 @@ var I18N = {
     footer_disclaimer:"محتوى هذا الموقع للتوعية فقط ولا يُغني عن استشارة طبية.", footer_rights:"جميع الحقوق محفوظة",
     lang_toggle:"EN",
     admin_link:"لوحة التحكم", admin_title:"لوحة تحكم د. خديجة", admin_pass:"كلمة المرور", admin_enter:"دخول",
-    admin_wa_label:"رقم الواتساب (بصيغة دولية بدون +، مثال: 9665XXXXXXXX)", admin_save:"حفظ الرقم",
+    admin_wa_label:"رقم الواتساب (بصيغة دولية بدون +، مثال: 9665XXXXXXXX)", admin_save:"حفظ الإعدادات",
     admin_bookings_label:"طلبات الحجز", admin_logout:"تسجيل الخروج",
     admin_saved:"تم حفظ رقم الواتساب بنجاح", admin_bad_pass:"تعذّر تنفيذ العملية، تأكد من بيانات الدخول", admin_empty:"لا توجد طلبات حجز بعد.",
     admin_load_err:"تعذر تحميل البيانات."
@@ -672,7 +676,7 @@ var I18N = {
     footer_disclaimer:"This website is for educational purposes and does not replace medical advice.", footer_rights:"All rights reserved",
     lang_toggle:"ع",
     admin_link:"Admin", admin_title:"Dr. Khadija — Admin Panel", admin_pass:"Password", admin_enter:"Enter",
-    admin_wa_label:"WhatsApp number (international format without +, e.g. 9665XXXXXXXX)", admin_save:"Save number",
+    admin_wa_label:"WhatsApp number (international format without +, e.g. 9665XXXXXXXX)", admin_save:"Save settings",
     admin_bookings_label:"Booking requests", admin_logout:"Log out",
     admin_saved:"WhatsApp number saved successfully", admin_bad_pass:"Action failed, check your login", admin_empty:"No booking requests yet.",
     admin_load_err:"Could not load data."
@@ -684,6 +688,16 @@ var lang = localStorage.getItem('khadija_lang') || 'ar';
 var WA = '';
 var REVIEWS = [];
 var PRICES = ['','',''];
+var SOCIAL = { instagram: '', contact_email: '' };
+function updateSocial(){
+  var ig = SOCIAL.instagram.trim().replace(/^.*instagram\.com\//i, '').replace(/^@/, '').split(/[/?#]/)[0];
+  var mail = SOCIAL.contact_email.trim();
+  var a = $('[data-testid="footer-instagram-link"]'), m = $('[data-testid="footer-email-link"]');
+  a.style.display = ig ? '' : 'none';
+  if (ig){ a.href = 'https://instagram.com/' + encodeURIComponent(ig); a.target = '_blank'; a.rel = 'noopener'; }
+  m.style.display = mail ? '' : 'none';
+  if (mail) m.href = 'mailto:' + mail;
+}
 var waReady = false;
 var done = false;
 var sending = false;
@@ -1014,9 +1028,10 @@ function closeAdmin(){
   if (location.hash === '#admin') history.replaceState(null, '', location.pathname);
 }
 function loadSettings(){
-  return db.from('settings').select('whatsapp_number,prices').eq('id', 1).single().then(function(res){
+  return db.from('settings').select('whatsapp_number,prices,instagram,contact_email').eq('id', 1).single().then(function(res){
     if (res.error) throw res.error;
     PRICES = res.data.prices || PRICES;
+    SOCIAL = res.data; updateSocial();
     renderPrograms(); observeReveals();
     return res.data.whatsapp_number || '';
   });
@@ -1028,7 +1043,7 @@ function adminRefresh(){
     $('#adminPanel').style.display = authed ? 'block' : 'none';
     if (!authed){ $('#adminBookings').innerHTML = ''; $('#adminReviews').innerHTML = ''; return; }
     loadAdminReviews();
-    loadSettings().then(function(n){ $('#adminWa').value = n; $all('.adminPrice').forEach(function(el, i){ el.value = PRICES[i] || ''; el.placeholder = t('programs')[i].name; }); }).catch(function(){});
+    loadSettings().then(function(n){ $('#adminWa').value = n; $('#adminIg').value = SOCIAL.instagram; $('#adminMail').value = SOCIAL.contact_email; $all('.adminPrice').forEach(function(el, i){ el.value = PRICES[i] || ''; el.placeholder = t('programs')[i].name; }); }).catch(function(){});
     loadBookings();
   });
 }
@@ -1068,10 +1083,10 @@ $('#adminLoginBtn').addEventListener('click', function(){
 });
 $('#adminPass').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('#adminLoginBtn').click(); });
 $('#adminSaveBtn').addEventListener('click', function(){
-  db.from('settings').update({ whatsapp_number: $('#adminWa').value.trim(), prices: $all('.adminPrice').map(function(el){ return el.value.trim(); }) }).eq('id', 1).select().single().then(function(res){
+  db.from('settings').update({ whatsapp_number: $('#adminWa').value.trim(), instagram: $('#adminIg').value.trim(), contact_email: $('#adminMail').value.trim(), prices: $all('.adminPrice').map(function(el){ return el.value.trim(); }) }).eq('id', 1).select().single().then(function(res){
     if (res.error) throw res.error;
     WA = res.data.whatsapp_number;
-    PRICES = res.data.prices; renderPrograms(); observeReveals();
+    PRICES = res.data.prices; SOCIAL = res.data; updateSocial(); renderPrograms(); observeReveals();
     updateWaLinks();
     toast(t('admin_saved'));
   }).catch(function(){ toast(t('admin_bad_pass'), true); });

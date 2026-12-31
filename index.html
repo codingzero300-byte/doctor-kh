@@ -526,6 +526,8 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
       <div class="admin-sec" style="border-top:none;padding-top:8px">
         <label data-i18n="admin_wa_label"></label>
         <input type="tel" class="ltr" id="adminWa" data-testid="admin-whatsapp-input" placeholder="9665XXXXXXXX" style="direction:ltr;text-align:left" />
+        <label>أسعار البرامج (اتركها فارغة لإخفائها)</label>
+        <input class="adminPrice" maxlength="40" /><input class="adminPrice" maxlength="40" /><input class="adminPrice" maxlength="40" />
         <button class="btn btn-gold admin-save" id="adminSaveBtn" data-testid="admin-save-number-btn" data-i18n="admin_save"></button>
       </div>
       <div class="admin-sec">
@@ -608,7 +610,7 @@ var I18N = {
     admin_link:"لوحة التحكم", admin_title:"لوحة تحكم د. خديجة", admin_pass:"كلمة المرور", admin_enter:"دخول",
     admin_wa_label:"رقم الواتساب (بصيغة دولية بدون +، مثال: 9665XXXXXXXX)", admin_save:"حفظ الرقم",
     admin_bookings_label:"طلبات الحجز", admin_logout:"تسجيل الخروج",
-    admin_saved:"تم حفظ رقم الواتساب بنجاح", admin_bad_pass:"تعذّر تنفيذ العملية، تأكدي من بيانات الدخول", admin_empty:"لا توجد طلبات حجز بعد.",
+    admin_saved:"تم حفظ رقم الواتساب بنجاح", admin_bad_pass:"تعذّر تنفيذ العملية، تأكد من بيانات الدخول", admin_empty:"لا توجد طلبات حجز بعد.",
     admin_load_err:"تعذر تحميل البيانات."
   },
   en: {
@@ -679,6 +681,7 @@ var I18N = {
 var lang = localStorage.getItem('khadija_lang') || 'ar';
 var WA = '';
 var REVIEWS = [];
+var PRICES = ['','',''];
 var waReady = false;
 var done = false;
 var sending = false;
@@ -764,6 +767,7 @@ function renderPrograms(){
     return '<div class="reveal" style="--d:' + (i * 0.1) + 's; display:flex"><div class="program-card' + (p.featured ? ' featured' : '') + '" data-testid="program-card-' + i + '">' +
       (p.badge ? '<span class="program-badge" data-testid="program-featured-badge">' + ICONS.crown + esc(p.badge) + '</span>' : '') +
       '<p class="program-tagline">' + esc(p.tagline) + '</p><h3>' + esc(p.name) + '</h3>' +
+      (PRICES[i] ? '<p style="font-size:1.5rem;font-weight:600;margin:8px 0">' + esc(PRICES[i]) + '</p>' : '') +
       '<ul class="program-feats">' + p.features.map(function(f){ return '<li>' + ICONS.check + '<span>' + esc(f) + '</span></li>'; }).join('') + '</ul>' +
       '<button class="btn ' + (p.featured ? 'btn-gold' : 'btn-ghost') + '" data-testid="program-book-btn-' + i + '" data-nav="book">' + esc(t('program_cta')) + '</button>' +
       '</div></div>';
@@ -777,7 +781,7 @@ function renderJourney(){
 }
 
 function renderStories(){
-  $('#storiesGrid').innerHTML = t('stories').concat(REVIEWS).map(function(s, i){
+  $('#storiesGrid').innerHTML = REVIEWS.map(function(s, i){
     return '<div class="reveal" style="--d:' + (i * 0.1) + 's; display:flex"><figure class="story-card" data-testid="testimonial-card-' + i + '">' +
       '<span style="color:var(--gold)">' + ICONS.quote + '</span>' +
       '<blockquote class="story-quote" style="margin-top:16px">' + esc(s.quote) + '</blockquote>' +
@@ -944,9 +948,9 @@ $('#againBtn').addEventListener('click', function(){
 
 /* ================= reviews ================= */
 function loadReviews(){
-  db.from('reviews').select('name,rating,text').eq('approved', true).order('created_at', { ascending: false }).limit(12).then(function(res){
+  db.from('reviews').select('name,rating,text,chip').eq('approved', true).order('created_at', { ascending: false }).limit(12).then(function(res){
     if (res.error) return;
-    REVIEWS = res.data.map(function(r){ return { name: r.name, rating: r.rating, quote: r.text }; });
+    REVIEWS = res.data.map(function(r){ return { name: r.name, rating: r.rating, quote: r.text, chip: r.chip }; });
     renderStories(); observeReveals();
   });
 }
@@ -968,15 +972,26 @@ function loadAdminReviews(){
     $('#adminReviews').innerHTML = res.data.map(function(r){
       return '<div class="booking-row"><b>' + esc(r.name) + ' · ' + r.rating + '★</b><small>' + esc(r.text) + '</small><br/>' +
         '<button class="lang-btn" data-rv="' + r.id + '" data-act="' + (r.approved ? 'hide">' + esc(t('rv_hide')) : 'approve">' + esc(t('rv_approve'))) + '</button> ' +
+        '<button class="lang-btn" data-rv="' + r.id + '" data-act="edit" data-text="' + esc(r.text) + '">تعديل</button> ' +
         '<button class="lang-btn" data-rv="' + r.id + '" data-act="delete">' + esc(t('rv_delete')) + '</button></div>';
     }).join('');
   });
 }
+$('#adminBookings').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-bk]');
+  if (!b) return;
+  db.from('bookings').update({ status: b.getAttribute('data-st') }).eq('id', b.getAttribute('data-bk')).then(function(res){
+    if (res.error) return toast(t('admin_bad_pass'), true);
+    loadBookings();
+  });
+});
 $('#adminReviews').addEventListener('click', function(ev){
   var b = ev.target.closest('[data-rv]');
   if (!b) return;
   var act = b.getAttribute('data-act'), table = db.from('reviews');
-  var q = act === 'delete' ? table.delete() : table.update({ approved: act === 'approve' });
+  var text = act === 'edit' ? prompt('عدّل نص الرأي', b.getAttribute('data-text')) : null;
+  if (act === 'edit' && !text) return;
+  var q = act === 'delete' ? table.delete() : table.update(act === 'edit' ? { text: text.trim() } : { approved: act === 'approve' });
   q.eq('id', b.getAttribute('data-rv')).then(function(res){
     if (res.error) return toast(t('admin_bad_pass'), true);
     loadAdminReviews(); loadReviews();
@@ -994,8 +1009,10 @@ function closeAdmin(){
   if (location.hash === '#admin') history.replaceState(null, '', location.pathname);
 }
 function loadSettings(){
-  return db.from('settings').select('whatsapp_number').eq('id', 1).single().then(function(res){
+  return db.from('settings').select('whatsapp_number,prices').eq('id', 1).single().then(function(res){
     if (res.error) throw res.error;
+    PRICES = res.data.prices || PRICES;
+    renderPrograms(); observeReveals();
     return res.data.whatsapp_number || '';
   });
 }
@@ -1006,7 +1023,7 @@ function adminRefresh(){
     $('#adminPanel').style.display = authed ? 'block' : 'none';
     if (!authed){ $('#adminBookings').innerHTML = ''; $('#adminReviews').innerHTML = ''; return; }
     loadAdminReviews();
-    loadSettings().then(function(n){ $('#adminWa').value = n; }).catch(function(){});
+    loadSettings().then(function(n){ $('#adminWa').value = n; $all('.adminPrice').forEach(function(el, i){ el.value = PRICES[i] || ''; el.placeholder = t('programs')[i].name; }); }).catch(function(){});
     loadBookings();
   });
 }
@@ -1020,7 +1037,11 @@ function loadBookings(){
     box.innerHTML = list.map(function(b, i){
       var d = new Date(b.created_at);
       return '<div class="booking-row" data-testid="admin-booking-row-' + i + '"><b>' + esc(b.name) + ' · <span class="ltr">' + esc(b.phone) + '</span></b>' +
-        '<small>' + esc(b.goal) + ' — ' + esc(b.mode) + (b.age ? ' · ' + b.age : '') + (b.notes ? '<br/>' + esc(b.notes) : '') + '<br/>' + esc(d.toLocaleString(lang === 'ar' ? 'ar' : 'en')) + '</small></div>';
+        '<small>' + esc(b.goal) + ' — ' + esc(b.mode) + (b.age ? ' · ' + b.age : '') + (b.notes ? '<br/>' + esc(b.notes) : '') + '<br/>' + esc(d.toLocaleString(lang === 'ar' ? 'ar' : 'en')) + '</small><br/>' +
+        '<b>' + ({ new: 'جديد', accepted: 'مقبول ✅', rejected: 'مرفوض ❌' })[b.status] + '</b> ' +
+        '<button class="lang-btn" data-bk="' + b.id + '" data-st="accepted">قبول</button> ' +
+        '<button class="lang-btn" data-bk="' + b.id + '" data-st="rejected">رفض</button> ' +
+        '<a class="lang-btn" target="_blank" rel="noopener" href="https://wa.me/' + esc(String(b.phone).replace(/\D/g, '').replace(/^00/, '').replace(/^0/, '966')) + '">واتساب</a></div>';
     }).join('');
   }).catch(function(){
     box.innerHTML = '<p class="admin-empty">' + esc(t('admin_load_err')) + '</p>';
@@ -1041,9 +1062,10 @@ $('#adminLoginBtn').addEventListener('click', function(){
 });
 $('#adminPass').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('#adminLoginBtn').click(); });
 $('#adminSaveBtn').addEventListener('click', function(){
-  db.from('settings').update({ whatsapp_number: $('#adminWa').value.trim() }).eq('id', 1).select().single().then(function(res){
+  db.from('settings').update({ whatsapp_number: $('#adminWa').value.trim(), prices: $all('.adminPrice').map(function(el){ return el.value.trim(); }) }).eq('id', 1).select().single().then(function(res){
     if (res.error) throw res.error;
     WA = res.data.whatsapp_number;
+    PRICES = res.data.prices; renderPrograms(); observeReveals();
     updateWaLinks();
     toast(t('admin_saved'));
   }).catch(function(){ toast(t('admin_bad_pass'), true); });

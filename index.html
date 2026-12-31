@@ -413,6 +413,14 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
     <div class="container">
       <div class="sec-head"><p class="label reveal" data-i18n="stories_label" data-testid="stories-section-label"></p><h2 class="reveal" style="--d:.08s" data-i18n="stories_title"></h2></div>
       <div class="stories-grid" id="storiesGrid"></div>
+      <form id="reviewForm" class="field" style="max-width:520px;margin:48px auto 0;display:grid;gap:14px">
+        <h3 data-i18n="rv_title"></h3>
+        <input id="rName" required maxlength="60" data-i18n-ph="rv_name" />
+        <select id="rRating"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select>
+        <textarea id="rText" required minlength="5" maxlength="600" data-i18n-ph="rv_text"></textarea>
+        <label style="display:flex;gap:8px"><input type="checkbox" required style="width:auto" /><span data-i18n="rv_consent"></span></label>
+        <button type="submit" class="btn btn-dark" data-i18n="rv_send"></button>
+      </form>
     </div>
   </section>
 
@@ -441,6 +449,7 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
               <div class="field"><label data-i18n="form_mode"></label><div class="select-wrap"><select id="fMode" data-testid="booking-mode-select"></select></div></div>
               <div class="field full"><label data-i18n="form_goal"></label><div class="select-wrap"><select id="fGoal" data-testid="booking-goal-select"></select></div></div>
               <div class="field full"><label data-i18n="form_notes"></label><textarea id="fNotes" data-testid="booking-notes-input" data-i18n-ph="form_notes_ph"></textarea></div>
+              <label class="full" style="display:flex;gap:8px;align-items:center"><input type="checkbox" required /><span data-i18n="consent"></span></label>
               <div class="full"><button type="submit" class="btn btn-dark submit-btn" data-testid="booking-form-submit-btn" id="submitBtn"><span data-i18n="form_submit"></span></button></div>
             </form>
             <div class="success-box" id="successBox" style="display:none" data-testid="booking-success-card">
@@ -506,6 +515,7 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
       <h3 data-i18n="admin_title"></h3>
       <div class="admin-sec" style="border-top:none;padding-top:8px">
         <label data-i18n="admin_pass"></label>
+        <input type="email" id="adminEmail" placeholder="email@example.com" autocomplete="username" style="direction:ltr;text-align:left" />
         <input type="password" id="adminPass" data-testid="admin-password-input" />
         <button class="btn btn-dark admin-save" id="adminLoginBtn" data-testid="admin-login-btn" data-i18n="admin_enter"></button>
       </div>
@@ -522,12 +532,21 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
         <label data-i18n="admin_bookings_label"></label>
         <div id="adminBookings" data-testid="admin-bookings-list"></div>
       </div>
+      <div class="admin-sec">
+        <label data-i18n="rv_admin"></label>
+        <div id="adminReviews"></div>
+      </div>
       <button class="btn btn-ghost admin-save" id="adminLogoutBtn" data-testid="admin-logout-btn" data-i18n="admin_logout"></button>
     </div>
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+var db = window.supabase.createClient(
+  'https://zdkblmsgudtgolyfijyj.supabase.co',   // Project URL
+  'sb_publishable_kfnWGL54rjpG8MSzI9gn9Q_K4oG13ac'                // Publishable key
+);
 /* ================= i18n ================= */
 var I18N = {
   ar: {
@@ -570,7 +589,7 @@ var I18N = {
     goals:["نزول الوزن","تغذية علاجية (مقاومة أنسولين / تكيس / غدة)","تغذية الأطفال","خطط وجبات عامة","زيادة الوزن والعضلات"],
     modes:["أونلاين فيديو","في العيادة"],
     form_submit:"إرسال طلب الحجز", form_sending:"جارٍ الإرسال…",
-    toast_success:"تم استلام طلبك بنجاح! سنتواصل معك قريبًا.", toast_error:"حدث خطأ، حاولي مرة أخرى أو راسلينا عبر واتساب.",
+    rv_title:"شاركينا رأيك", rv_name:"الاسم أو الأحرف الأولى", rv_text:"رأيك", rv_consent:"أوافق على نشر رأيي واسمي في الموقع", rv_send:"إرسال الرأي", rv_thanks:"شكراً، سيظهر رأيك بعد الموافقة", rv_admin:"آراء العملاء", rv_approve:"موافقة", rv_hide:"إخفاء", rv_delete:"حذف", consent:"أوافق على استخدام بياناتي للتواصل معي بخصوص الحجز", toast_success:"تم استلام طلبك بنجاح! سنتواصل معك قريبًا.", toast_error:"حدث خطأ، حاولي مرة أخرى أو راسلينا عبر واتساب.",
     success_title:"طلبك في الطريق", success_body:"سنتواصل معك عبر واتساب خلال 24 ساعة لتأكيد موعدك.", success_again:"حجز موعد آخر",
     whatsapp_cta:"حجز فوري عبر واتساب", wa_msg:"مرحبًا د. خديجة، أود حجز استشارة.",
     booking_clinic_note:"الاستشارات أونلاين متاحة لجميع الدول.",
@@ -589,7 +608,7 @@ var I18N = {
     admin_link:"لوحة التحكم", admin_title:"لوحة تحكم د. خديجة", admin_pass:"كلمة المرور", admin_enter:"دخول",
     admin_wa_label:"رقم الواتساب (بصيغة دولية بدون +، مثال: 9665XXXXXXXX)", admin_save:"حفظ الرقم",
     admin_bookings_label:"طلبات الحجز", admin_logout:"تسجيل الخروج",
-    admin_saved:"تم حفظ رقم الواتساب بنجاح", admin_bad_pass:"كلمة المرور غير صحيحة", admin_empty:"لا توجد طلبات حجز بعد.",
+    admin_saved:"تم حفظ رقم الواتساب بنجاح", admin_bad_pass:"تعذّر تنفيذ العملية، تأكدي من بيانات الدخول", admin_empty:"لا توجد طلبات حجز بعد.",
     admin_load_err:"تعذر تحميل البيانات."
   },
   en: {
@@ -632,7 +651,7 @@ var I18N = {
     goals:["Weight loss","Therapeutic nutrition (insulin resistance / PCOS / thyroid)","Kids nutrition","General meal plans","Weight & muscle gain"],
     modes:["Online video","In clinic"],
     form_submit:"Send booking request", form_sending:"Sending…",
-    toast_success:"Your request was received! We will contact you soon.", toast_error:"Something went wrong — please try again or reach us on WhatsApp.",
+    rv_title:"Share your review", rv_name:"Name or initials", rv_text:"Your review", rv_consent:"I agree to publish my review and name", rv_send:"Send review", rv_thanks:"Thank you, it will appear after approval", rv_admin:"Client reviews", rv_approve:"Approve", rv_hide:"Hide", rv_delete:"Delete", consent:"I agree to my data being used to contact me about this booking", toast_success:"Your request was received! We will contact you soon.", toast_error:"Something went wrong — please try again or reach us on WhatsApp.",
     success_title:"Your request is on its way", success_body:"We will contact you on WhatsApp within 24 hours to confirm your appointment.", success_again:"Book another appointment",
     whatsapp_cta:"Instant booking via WhatsApp", wa_msg:"Hello Dr. Khadija, I would like to book a consultation.",
     booking_clinic_note:"Online consultations available worldwide.",
@@ -651,7 +670,7 @@ var I18N = {
     admin_link:"Admin", admin_title:"Dr. Khadija — Admin Panel", admin_pass:"Password", admin_enter:"Enter",
     admin_wa_label:"WhatsApp number (international format without +, e.g. 9665XXXXXXXX)", admin_save:"Save number",
     admin_bookings_label:"Booking requests", admin_logout:"Log out",
-    admin_saved:"WhatsApp number saved successfully", admin_bad_pass:"Incorrect password", admin_empty:"No booking requests yet.",
+    admin_saved:"WhatsApp number saved successfully", admin_bad_pass:"Action failed, check your login", admin_empty:"No booking requests yet.",
     admin_load_err:"Could not load data."
   }
 };
@@ -659,6 +678,7 @@ var I18N = {
 /* ================= state ================= */
 var lang = localStorage.getItem('khadija_lang') || 'ar';
 var WA = '';
+var REVIEWS = [];
 var waReady = false;
 var done = false;
 var sending = false;
@@ -757,13 +777,13 @@ function renderJourney(){
 }
 
 function renderStories(){
-  $('#storiesGrid').innerHTML = t('stories').map(function(s, i){
+  $('#storiesGrid').innerHTML = t('stories').concat(REVIEWS).map(function(s, i){
     return '<div class="reveal" style="--d:' + (i * 0.1) + 's; display:flex"><figure class="story-card" data-testid="testimonial-card-' + i + '">' +
       '<span style="color:var(--gold)">' + ICONS.quote + '</span>' +
       '<blockquote class="story-quote" style="margin-top:16px">' + esc(s.quote) + '</blockquote>' +
       '<figcaption><div class="story-meta"><span class="story-name">' + ICONS.badge + esc(s.name) + '</span>' +
-      '<span class="stars" aria-label="5 stars">' + ICONS.star.repeat(5) + '</span></div>' +
-      '<span class="story-chip" data-testid="testimonial-chip-' + i + '">' + esc(s.chip) + '</span></figcaption></figure></div>';
+      '<span class="stars" aria-label="' + (s.rating || 5) + ' stars">' + ICONS.star.repeat(s.rating || 5) + '</span></div>' +
+      '<span class="story-chip" data-testid="testimonial-chip-' + i + '">' + esc(s.chip || '') + '</span></figcaption></figure></div>';
   }).join('');
 }
 
@@ -897,19 +917,15 @@ $('#bookForm').addEventListener('submit', function(ev){
   if (sending) return;
   sending = true;
   $('#submitBtn').style.opacity = '.6';
-  fetch('/api/bookings', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: $('#fName').value.trim(),
-      phone: $('#fPhone').value.trim(),
-      age: $('#fAge').value ? parseInt($('#fAge').value, 10) : null,
-      goal: $('#fGoal').value,
-      mode: $('#fMode').value,
-      notes: $('#fNotes').value.trim() || null
-    })
-  }).then(function(r){
-    if (!r.ok) throw new Error();
+  db.functions.invoke('book', { body: {
+    name: $('#fName').value.trim(),
+    phone: $('#fPhone').value.trim(),
+    age: $('#fAge').value ? parseInt($('#fAge').value, 10) : null,
+    goal: $('#fGoal').value,
+    mode: $('#fMode').value,
+    notes: $('#fNotes').value.trim() || null
+  } }).then(function(res){
+    if (res.error) throw res.error;
     $('#bookForm').style.display = 'none';
     $('#successBox').style.display = 'block';
     toast(t('toast_success'));
@@ -926,8 +942,48 @@ $('#againBtn').addEventListener('click', function(){
   $('#bookForm').style.display = 'grid';
 });
 
+/* ================= reviews ================= */
+function loadReviews(){
+  db.from('reviews').select('name,rating,text').eq('approved', true).order('created_at', { ascending: false }).limit(12).then(function(res){
+    if (res.error) return;
+    REVIEWS = res.data.map(function(r){ return { name: r.name, rating: r.rating, quote: r.text }; });
+    renderStories(); observeReveals();
+  });
+}
+$('#reviewForm').addEventListener('submit', function(ev){
+  ev.preventDefault();
+  var form = this, btn = form.querySelector('button');
+  btn.disabled = true;
+  db.functions.invoke('book', { body: { type: 'review', name: $('#rName').value.trim(), rating: Number($('#rRating').value), text: $('#rText').value.trim() } }).then(function(res){
+    if (res.error) throw res.error;
+    form.reset();
+    toast(t('rv_thanks'));
+  }).catch(function(){ toast(t('toast_error'), true); }).finally(function(){
+    btn.disabled = false;
+  });
+});
+function loadAdminReviews(){
+  db.from('reviews').select('*').order('approved').order('created_at', { ascending: false }).limit(100).then(function(res){
+    if (res.error) return toast(t('admin_load_err'), true);
+    $('#adminReviews').innerHTML = res.data.map(function(r){
+      return '<div class="booking-row"><b>' + esc(r.name) + ' · ' + r.rating + '★</b><small>' + esc(r.text) + '</small><br/>' +
+        '<button class="lang-btn" data-rv="' + r.id + '" data-act="' + (r.approved ? 'hide">' + esc(t('rv_hide')) : 'approve">' + esc(t('rv_approve'))) + '</button> ' +
+        '<button class="lang-btn" data-rv="' + r.id + '" data-act="delete">' + esc(t('rv_delete')) + '</button></div>';
+    }).join('');
+  });
+}
+$('#adminReviews').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-rv]');
+  if (!b) return;
+  var act = b.getAttribute('data-act'), table = db.from('reviews');
+  var q = act === 'delete' ? table.delete() : table.update({ approved: act === 'approve' });
+  q.eq('id', b.getAttribute('data-rv')).then(function(res){
+    if (res.error) return toast(t('admin_bad_pass'), true);
+    loadAdminReviews(); loadReviews();
+  });
+});
+
 /* ================= admin ================= */
-function adminHeaders(){ return { 'Content-Type': 'application/json', 'x-admin-pass': sessionStorage.getItem('kh_admin') || '' }; }
 function openAdmin(){
   $('#adminOverlay').classList.add('show');
   if (location.hash !== '#admin') history.replaceState(null, '', '#admin');
@@ -937,23 +993,29 @@ function closeAdmin(){
   $('#adminOverlay').classList.remove('show');
   if (location.hash === '#admin') history.replaceState(null, '', location.pathname);
 }
+function loadSettings(){
+  return db.from('settings').select('whatsapp_number').eq('id', 1).single().then(function(res){
+    if (res.error) throw res.error;
+    return res.data.whatsapp_number || '';
+  });
+}
 function adminRefresh(){
-  var authed = !!sessionStorage.getItem('kh_admin');
-  $('#adminLogin').style.display = authed ? 'none' : 'block';
-  $('#adminPanel').style.display = authed ? 'block' : 'none';
-  if (!authed) return;
-  fetch('/api/settings').then(function(r){ return r.json(); }).then(function(s){
-    $('#adminWa').value = s.whatsapp_number || '';
-  }).catch(function(){});
-  loadBookings();
+  db.auth.getSession().then(function(res){
+    var authed = !!res.data.session;
+    $('#adminLogin').style.display = authed ? 'none' : 'block';
+    $('#adminPanel').style.display = authed ? 'block' : 'none';
+    if (!authed){ $('#adminBookings').innerHTML = ''; $('#adminReviews').innerHTML = ''; return; }
+    loadAdminReviews();
+    loadSettings().then(function(n){ $('#adminWa').value = n; }).catch(function(){});
+    loadBookings();
+  });
 }
 function loadBookings(){
   var box = $('#adminBookings');
   box.innerHTML = '<p class="admin-empty">' + esc(t('admin_load_err')) + '</p>';
-  fetch('/api/bookings?limit=50', { headers: adminHeaders() }).then(function(r){
-    if (!r.ok) throw new Error();
-    return r.json();
-  }).then(function(list){
+  db.from('bookings').select('*').order('created_at', { ascending: false }).limit(50).then(function(res){
+    if (res.error) throw res.error;
+    var list = res.data;
     if (!list.length){ box.innerHTML = '<p class="admin-empty" data-testid="admin-bookings-empty">' + esc(t('admin_empty')) + '</p>'; return; }
     box.innerHTML = list.map(function(b, i){
       var d = new Date(b.created_at);
@@ -968,41 +1030,33 @@ $('#adminOpenBtn').addEventListener('click', openAdmin);
 $('#adminCloseBtn').addEventListener('click', closeAdmin);
 $('#adminOverlay').addEventListener('click', function(e){ if (e.target === this) closeAdmin(); });
 $('#adminLoginBtn').addEventListener('click', function(){
-  var pass = $('#adminPass').value;
-  fetch('/api/bookings?limit=1', { headers: { 'x-admin-pass': pass } }).then(function(r){
-    if (!r.ok) throw new Error();
-    sessionStorage.setItem('kh_admin', pass);
+  db.auth.signInWithPassword({ email: $('#adminEmail').value.trim(), password: $('#adminPass').value }).then(function(res){
+    if (res.error) throw res.error;
+    return db.from('admins').select('user_id').maybeSingle();
+  }).then(function(res){
+    if (res.error || !res.data) return db.auth.signOut().then(function(){ throw new Error(); });
     $('#adminPass').value = '';
     adminRefresh();
   }).catch(function(){ toast(t('admin_bad_pass'), true); });
 });
 $('#adminPass').addEventListener('keydown', function(e){ if (e.key === 'Enter') $('#adminLoginBtn').click(); });
 $('#adminSaveBtn').addEventListener('click', function(){
-  fetch('/api/settings', {
-    method: 'PUT',
-    headers: adminHeaders(),
-    body: JSON.stringify({ password: sessionStorage.getItem('kh_admin') || '', whatsapp_number: $('#adminWa').value.trim() })
-  }).then(function(r){
-    if (!r.ok) throw new Error();
-    return r.json();
-  }).then(function(s){
-    WA = s.whatsapp_number;
+  db.from('settings').update({ whatsapp_number: $('#adminWa').value.trim() }).eq('id', 1).select().single().then(function(res){
+    if (res.error) throw res.error;
+    WA = res.data.whatsapp_number;
     updateWaLinks();
     toast(t('admin_saved'));
   }).catch(function(){ toast(t('admin_bad_pass'), true); });
 });
 $('#adminLogoutBtn').addEventListener('click', function(){
-  sessionStorage.removeItem('kh_admin');
-  adminRefresh();
+  db.auth.signOut().then(adminRefresh);
 });
 window.addEventListener('hashchange', function(){ if (location.hash === '#admin') openAdmin(); });
 
 /* ================= boot ================= */
 renderAll();
-fetch('/api/settings').then(function(r){ return r.json(); }).then(function(s){
-  WA = s.whatsapp_number || '';
-  updateWaLinks();
-}).catch(function(){});
+loadReviews();
+loadSettings().then(function(n){ WA = n; updateWaLinks(); }).catch(function(){});
 if (location.hash === '#admin') openAdmin();
 </script>
 </body>

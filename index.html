@@ -506,35 +506,6 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
 
 <div id="toast" data-testid="toast"></div>
 
-<style>
-#gate{ position:fixed; inset:0; margin:auto; width:min(420px,calc(100% - 32px)); max-height:92vh; overflow-y:auto; border:1px solid rgba(194,155,56,.5); border-radius:32px; padding:32px 26px; background:var(--paper); color:var(--forest); }
-#gate::backdrop{ background:var(--forest); }
-#gate h2{ font-family:var(--font-display); font-weight:400; font-size:1.7rem; margin-bottom:18px; }
-#gate .roles{ display:flex; gap:8px; margin-bottom:18px; }
-#gate .roles button{ flex:1; }
-#gate [aria-pressed="true"]{ background:var(--forest); color:var(--paper); }
-#gate label{ display:block; font-size:.85rem; margin-bottom:12px; }
-#gate input{ display:block; width:100%; margin-top:6px; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:#fff; direction:ltr; }
-#gate .btn{ width:100%; margin-top:8px; }
-#gateMsg{ min-height:1.5em; margin-top:12px; font-size:.85rem; text-align:center; }
-#userOut{ position:fixed; bottom:16px; left:16px; z-index:60; background:var(--paper); }
-</style>
-<dialog id="gate" aria-labelledby="gateTitle">
-  <h2 id="gateTitle">تسجيل الدخول</h2>
-  <div class="roles">
-    <button type="button" class="btn btn-ghost" data-role="user" aria-pressed="true">مستخدم</button>
-    <button type="button" class="btn btn-ghost" data-role="owner" aria-pressed="false">مالك</button>
-  </div>
-  <form id="gateForm">
-    <label>الإيميل<input type="email" id="gateEmail" autocomplete="username" required></label>
-    <label>كلمة المرور<input type="password" id="gatePass" autocomplete="current-password" minlength="6" required></label>
-    <button class="btn btn-dark" value="login">دخول</button>
-    <button class="btn btn-ghost" value="signup" id="gateSignup">إنشاء حساب جديد</button>
-  </form>
-  <p id="gateMsg" role="status"></p>
-</dialog>
-<button type="button" class="lang-btn" id="userOut" hidden>تسجيل الخروج</button>
-
 <!-- ADMIN OVERLAY -->
 <div id="adminOverlay" data-testid="admin-overlay">
   <div class="admin-card">
@@ -584,8 +555,6 @@ var db = window.supabase.createClient(
   'https://zdkblmsgudtgolyfijyj.supabase.co',   // Project URL
   'sb_publishable_kfnWGL54rjpG8MSzI9gn9Q_K4oG13ac'                // Publishable key
 );
-// عميل بدون جلسة: لقراءة البيانات العامة كزائر، حتى لا تتأثر بتسجيل دخول المستخدم
-var publicDb = window.supabase.createClient(db.supabaseUrl, db.supabaseKey, { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'public-only' } });
 /* ================= i18n ================= */
 var I18N = {
   ar: {
@@ -995,7 +964,7 @@ $('#againBtn').addEventListener('click', function(){
 
 /* ================= reviews ================= */
 function loadReviews(){
-  publicDb.from('reviews').select('name,rating,text,chip').eq('approved', true).order('created_at', { ascending: false }).limit(12).then(function(res){
+  db.from('reviews').select('name,rating,text,chip').eq('approved', true).order('created_at', { ascending: false }).limit(12).then(function(res){
     if (res.error) return;
     REVIEWS = res.data.map(function(r){ return { name: r.name, rating: r.rating, quote: r.text, chip: r.chip }; });
     renderStories(); observeReveals();
@@ -1059,7 +1028,7 @@ function closeAdmin(){
   if (location.hash === '#admin') history.replaceState(null, '', location.pathname);
 }
 function loadSettings(){
-  return publicDb.from('settings').select('whatsapp_number,prices,instagram,contact_email').eq('id', 1).single().then(function(res){
+  return db.from('settings').select('whatsapp_number,prices,instagram,contact_email').eq('id', 1).single().then(function(res){
     if (res.error) throw res.error;
     PRICES = res.data.prices || PRICES;
     SOCIAL = res.data; updateSocial();
@@ -1067,16 +1036,9 @@ function loadSettings(){
     return res.data.whatsapp_number || '';
   });
 }
-// المالك هو من يوجد حسابه في جدول admins
-function isOwner(){
-  return db.auth.getSession().then(function(res){
-    var ses = res.data.session;
-    if (!ses) return false;
-    return db.from('admins').select('user_id').eq('user_id', ses.user.id).maybeSingle().then(function(r){ return !r.error && !!r.data; });
-  });
-}
 function adminRefresh(){
-  isOwner().then(function(authed){
+  db.auth.getSession().then(function(res){
+    var authed = !!res.data.session;
     $('#adminLogin').style.display = authed ? 'none' : 'block';
     $('#adminPanel').style.display = authed ? 'block' : 'none';
     if (!authed){ $('#adminBookings').innerHTML = ''; $('#adminReviews').innerHTML = ''; return; }
@@ -1132,67 +1094,13 @@ $('#adminSaveBtn').addEventListener('click', function(){
 $('#adminLogoutBtn').addEventListener('click', function(){
   db.auth.signOut().then(adminRefresh);
 });
-window.addEventListener('hashchange', function(){ if (location.hash === '#admin' && inside) openAdmin(); });
-
-/* ================= gate ================= */
-var gate = $('#gate'), role = 'user', inside = false;
-function gateMsg(m){ $('#gateMsg').textContent = m || ''; }
-function lockSite(){
-  inside = false; closeAdmin(); $('#userOut').hidden = true; $('#adminOpenBtn').hidden = true;
-  if (!gate.open) gate.showModal();
-}
-function enterSite(owner){
-  inside = true; gate.close(); gateMsg(''); $('#gatePass').value = '';
-  $('#userOut').hidden = false; $('#adminOpenBtn').hidden = !owner;
-}
-gate.addEventListener('cancel', function(e){ e.preventDefault(); });
-gate.addEventListener('close', function(){ if (!inside) gate.showModal(); });
-$all('#gate [data-role]').forEach(function(btn){
-  btn.addEventListener('click', function(){
-    role = btn.getAttribute('data-role');
-    $all('#gate [data-role]').forEach(function(x){ x.setAttribute('aria-pressed', x === btn); });
-    $('#gateSignup').hidden = role === 'owner'; gateMsg('');
-  });
-});
-function signupError(m){
-  if (/signups? not allowed|signups? (are )?disabled/i.test(m)) return 'إنشاء الحسابات معطّل حالياً في إعدادات الموقع.';
-  if (/already registered/i.test(m)) return 'هذا الإيميل مسجل من قبل، اضغط دخول.';
-  if (/password/i.test(m)) return 'كلمة المرور ضعيفة، اختر كلمة أطول وأقوى.';
-  if (/rate limit|security purposes/i.test(m)) return 'محاولات كثيرة، انتظر قليلاً ثم أعد المحاولة.';
-  return 'تعذّر إنشاء الحساب: ' + m;
-}
-$('#gateForm').addEventListener('submit', function(e){
-  e.preventDefault();
-  var signup = !!e.submitter && e.submitter.value === 'signup' && role === 'user';
-  var cred = { email: $('#gateEmail').value.trim(), password: $('#gatePass').value };
-  if (signup) cred.options = { emailRedirectTo: location.origin + location.pathname };
-  gateMsg('لحظة…');
-  (signup ? db.auth.signUp(cred) : db.auth.signInWithPassword(cred)).then(function(res){
-    if (res.error) return gateMsg(signup ? signupError(res.error.message) : 'الإيميل أو كلمة المرور غير صحيحة، أو لم يتم تأكيد الإيميل.');
-    if (!res.data.session) return gateMsg('تحقق من بريدك لتأكيد الحساب ثم سجّل الدخول.');
-    return isOwner().then(function(owner){
-      if (role === 'owner' && !owner) return db.auth.signOut().then(function(){ gateMsg('هذا الحساب ليس حساب مالك.'); });
-      enterSite(owner);
-      if (role === 'owner') openAdmin();
-    });
-  }).catch(function(){ gateMsg('تعذّر الاتصال، حاول مرة أخرى.'); });
-});
-$('#userOut').addEventListener('click', function(){ db.auth.signOut(); });
-db.auth.onAuthStateChange(function(ev){ if (ev === 'SIGNED_OUT') lockSite(); });
+window.addEventListener('hashchange', function(){ if (location.hash === '#admin') openAdmin(); });
 
 /* ================= boot ================= */
 renderAll();
 loadReviews();
 loadSettings().then(function(n){ WA = n; updateWaLinks(); }).catch(function(){});
-lockSite();
-var wantsAdmin = location.hash === '#admin';
-isOwner().then(function(owner){
-  return db.auth.getSession().then(function(res){
-    if (!res.data.session) return;
-    enterSite(owner);
-    if (owner && wantsAdmin) openAdmin();
-  });
-});
+if (location.hash === '#admin') openAdmin();
 </script>
 </body>
 </html>

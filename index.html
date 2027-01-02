@@ -1118,7 +1118,7 @@ function startChat(){
   if (!window.crypto || !crypto.randomUUID) return;
   var token = crypto.randomUUID();
   db.rpc('chat_claim', { p_phone: $('#fPhone').value, p_token: token }).then(function(res){
-    if (res.error || !res.data) return;
+    if (res.error || !res.data) return toast('وصل الحجز، لكن تعذّر فتح المحادثة: ' + (res.error ? res.error.message : 'لم يُعثر على الحجز'), true);
     try { localStorage.setItem(CHAT_KEY, token); } catch(e){}
     $('#chatOpen').hidden = false;
     openChat({ token: token });
@@ -1153,7 +1153,7 @@ function openChat(c){
   if (!c.id){ loadChat(); chatTimer = setInterval(loadChat, 5000); return; }
   db.from('chats').select('booking_id').eq('booking_id', c.id).maybeSingle().then(function(res){
     if (c !== chat) return;
-    if (res.error || !res.data){ $('#chatForm').style.display = 'none'; $('#chatLog').textContent = 'لا توجد محادثة لهذا الحجز (حجز قديم، أو لم تُفعّل المحادثة عند الحجز).'; return; }
+    if (res.error || !res.data){ $('#chatForm').style.display = 'none'; $('#chatLog').textContent = res.error ? 'خطأ في قاعدة البيانات: ' + res.error.message : 'لم تُربط محادثة بهذا الحجز.'; return; }
     loadChat(); chatTimer = setInterval(loadChat, 5000);
   });
 }

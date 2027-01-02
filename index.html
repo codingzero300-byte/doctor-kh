@@ -499,7 +499,6 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
     <div class="footer-bottom">
       <span data-testid="footer-rights" id="footerRights"></span>
       <span data-testid="footer-disclaimer" data-i18n="footer_disclaimer" style="max-width:30rem"></span>
-      <button class="admin-link" id="adminOpenBtn" data-testid="admin-open-btn" data-i18n="admin_link"></button>
     </div>
   </div>
 </footer>
@@ -1040,7 +1039,6 @@ function openAdmin(){
 }
 function closeAdmin(){
   $('#adminOverlay').classList.remove('show');
-  if (location.hash === '#admin') history.replaceState(null, '', location.pathname);
 }
 function loadSettings(){
   return db.from('settings').select('whatsapp_number,prices,instagram,contact_email').eq('id', 1).single().then(function(res){
@@ -1100,7 +1098,14 @@ function welcomeOwner(){
   $('#welcomeTime').textContent = h < 12 ? 'صباح الخير' : 'مساء الخير';
   $('#welcome').showModal();
 }
-$('#adminOpenBtn').addEventListener('click', openAdmin);
+// مدخل المالك المخفي: 7 ضغطات متتالية على أسفل الصفحة
+var taps = 0, tapTimer;
+document.querySelector('footer').addEventListener('click', function(e){
+  if (e.target.closest('a,button')) return;
+  clearTimeout(tapTimer);
+  tapTimer = setTimeout(function(){ taps = 0; }, 1500);
+  if (++taps === 7){ taps = 0; openAdmin(); }
+});
 $('#adminCloseBtn').addEventListener('click', closeAdmin);
 $('#adminOverlay').addEventListener('click', function(e){ if (e.target === this) closeAdmin(); });
 $('#adminLoginBtn').addEventListener('click', function(){
@@ -1127,13 +1132,11 @@ $('#adminSaveBtn').addEventListener('click', function(){
 $('#adminLogoutBtn').addEventListener('click', function(){
   db.auth.signOut().then(adminRefresh);
 });
-window.addEventListener('hashchange', function(){ if (location.hash === '#admin') openAdmin(); });
 
 /* ================= boot ================= */
 renderAll();
 loadReviews();
 loadSettings().then(function(n){ WA = n; updateWaLinks(); }).catch(function(){});
-if (location.hash === '#admin') openAdmin();
 isOwner().then(function(owner){ // ينهي أيضاً جلسات المستخدمين القديمة
   $('#ownerChip').hidden = !owner;
   if (owner) welcomeOwner();

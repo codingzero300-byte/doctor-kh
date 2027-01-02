@@ -520,6 +520,23 @@ html[dir="ltr"] #toast.show{ transform:translateX(-50%) translateY(0); }
 
 <div id="ownerChip" dir="rtl" hidden style="position:fixed; bottom:16px; left:16px; z-index:60; background:var(--forest); color:var(--paper); border:1px solid var(--gold,#c29b38); border-radius:999px; padding:10px 18px; font-size:.9rem">🌿 أهلاً دكتورة خديجة</div>
 
+<style>
+#chat{ position:fixed; inset:0; margin:auto; width:min(440px,calc(100% - 24px)); height:min(560px,88vh); padding:16px; border:1px solid var(--gold,#c29b38); border-radius:24px; background:var(--paper); color:var(--forest); }
+#chat[open]{ display:flex; flex-direction:column; gap:10px; }
+#chatLog{ flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+#chatLog p{ max-width:85%; padding:8px 12px; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere; background:#fff; border:1px solid var(--line); align-self:flex-start; }
+#chatLog p.me{ align-self:flex-end; background:var(--forest); color:var(--paper); }
+#chatForm{ display:flex; gap:8px; }
+#chatText{ flex:1; min-width:0; padding:10px 14px; border:1px solid var(--line); border-radius:999px; }
+#chatOpen{ position:fixed; bottom:72px; left:16px; z-index:60; background:var(--paper); }
+</style>
+<dialog id="chat" dir="rtl" aria-labelledby="chatTitle">
+  <div style="display:flex; justify-content:space-between; align-items:center"><b id="chatTitle">محادثة خاصة</b><button type="button" class="lang-btn" id="chatClose">إغلاق</button></div>
+  <div id="chatLog" aria-live="polite"></div>
+  <form id="chatForm"><input id="chatText" maxlength="1000" placeholder="اكتب رسالتك…" autocomplete="off" required><button class="btn btn-dark">إرسال</button></form>
+</dialog>
+<button type="button" class="lang-btn" id="chatOpen" hidden>💬 محادثتي مع العيادة</button>
+
 <!-- ADMIN OVERLAY -->
 <div id="adminOverlay" data-testid="admin-overlay">
   <div class="admin-card">
@@ -962,6 +979,7 @@ $('#bookForm').addEventListener('submit', function(ev){
     if (res.error) throw res.error;
     $('#bookForm').style.display = 'none';
     $('#successBox').style.display = 'block';
+    startChat();
     toast(t('toast_success'));
   }).catch(function(){
     toast(t('toast_error'), true);
@@ -1081,7 +1099,7 @@ function loadBookings(){
     if (!list.length){ box.innerHTML = '<p class="admin-empty" data-testid="admin-bookings-empty">' + esc(t('admin_empty')) + '</p>'; return; }
     box.innerHTML = list.map(function(b, i){
       var d = new Date(b.created_at);
-      return '<div class="booking-row" data-testid="admin-booking-row-' + i + '"><b>' + esc(b.name) + ' · <span class="ltr">' + esc(b.phone) + '</span></b>' +
+      return '<div class="booking-row" data-testid="admin-booking-row-' + i + '"><b><button class="lang-btn" data-chat="' + b.id + '">💬 ' + esc(b.name) + '</button> · <span class="ltr">' + esc(b.phone) + '</span></b>' +
         '<small>' + esc(b.goal) + ' — ' + esc(b.mode) + (b.age ? ' · ' + b.age : '') + (b.notes ? '<br/>' + esc(b.notes) : '') + '<br/>' + esc(d.toLocaleString(lang === 'ar' ? 'ar' : 'en')) + '</small><br/>' +
         '<b>' + ({ new: 'جديد', accepted: 'مقبول ✅', rejected: 'مرفوض ❌' })[b.status] + '</b> ' +
         '<button class="lang-btn" data-bk="' + b.id + '" data-st="accepted">قبول</button> ' +
@@ -1093,6 +1111,71 @@ function loadBookings(){
     box.innerHTML = '<p class="admin-empty">' + esc(t('admin_load_err')) + '</p>';
   });
 }
+/* ================= chat ================= */
+var CHAT_KEY = 'clinic-chat', chat = null, chatTimer;
+function savedChat(){ try { return localStorage.getItem(CHAT_KEY); } catch(e){ return null; } }
+function startChat(){
+  if (!window.crypto || !crypto.randomUUID) return;
+  var token = crypto.randomUUID();
+  db.rpc('chat_claim', { p_phone: $('#fPhone').value, p_token: token }).then(function(res){
+    if (res.error || !res.data) return;
+    try { localStorage.setItem(CHAT_KEY, token); } catch(e){}
+    $('#chatOpen').hidden = false;
+    openChat({ token: token });
+  });
+}
+function drawChat(rows){
+  var log = $('#chatLog');
+  log.textContent = rows.length ? '' : 'لا توجد رسائل بعد.';
+  rows.forEach(function(m){
+    var p = document.createElement('p');
+    p.textContent = m.body;
+    if (m.from_owner === !!chat.id) p.className = 'me';
+    log.appendChild(p);
+  });
+}
+function loadChat(){
+  var c = chat; if (!c) return;
+  var q = c.id ? db.from('messages').select('from_owner,body').eq('booking_id', c.id).order('created_at')
+               : db.rpc('chat_read', { p_token: c.token });
+  q.then(function(res){
+    if (c !== chat) return;
+    if (res.error){ $('#chatLog').textContent = 'تعذّر تحميل المحادثة.'; return; }
+    var key = JSON.stringify(res.data);
+    if (key === c.last) return;
+    c.last = key; drawChat(res.data); $('#chatLog').scrollTop = $('#chatLog').scrollHeight;
+  });
+}
+function openChat(c){
+  chat = c; $('#chatLog').textContent = 'جارٍ التحميل…'; $('#chatForm').style.display = '';
+  $('#chat').showModal();
+  clearInterval(chatTimer);
+  if (!c.id){ loadChat(); chatTimer = setInterval(loadChat, 5000); return; }
+  db.from('chats').select('booking_id').eq('booking_id', c.id).maybeSingle().then(function(res){
+    if (c !== chat) return;
+    if (res.error || !res.data){ $('#chatForm').style.display = 'none'; $('#chatLog').textContent = 'لا توجد محادثة لهذا الحجز (حجز قديم، أو لم تُفعّل المحادثة عند الحجز).'; return; }
+    loadChat(); chatTimer = setInterval(loadChat, 5000);
+  });
+}
+$('#chatClose').addEventListener('click', function(){ $('#chat').close(); });
+$('#chat').addEventListener('close', function(){ clearInterval(chatTimer); chat = null; });
+$('#chatOpen').hidden = !savedChat();
+$('#chatOpen').addEventListener('click', function(){ openChat({ token: savedChat() }); });
+$('#adminBookings').addEventListener('click', function(e){
+  var b = e.target.closest('[data-chat]');
+  if (b) openChat({ id: b.getAttribute('data-chat') });
+});
+$('#chatForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  var c = chat, text = $('#chatText').value.trim(); if (!c || !text) return;
+  var q = c.id ? db.from('messages').insert({ booking_id: c.id, from_owner: true, body: text })
+               : db.rpc('chat_send', { p_token: c.token, p_body: text });
+  q.then(function(res){
+    if (res.error) return toast('تعذّر الإرسال، حاول بعد قليل.', true);
+    $('#chatText').value = ''; loadChat();
+  });
+});
+
 function welcomeOwner(){
   var h = new Date().getHours();
   $('#welcomeTime').textContent = h < 12 ? 'صباح الخير' : 'مساء الخير';
